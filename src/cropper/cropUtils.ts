@@ -1,4 +1,5 @@
 import type { ImageResult, BaseOptions, CropData } from '../types';
+import { fitInside, toNativeSize } from '../utils/imageProcessing';
 
 const { NativeModules } = require('react-native');
 const { ImageHub } = NativeModules;
@@ -13,8 +14,14 @@ export async function applyCrop(
 ): Promise<ImageResult> {
   const quality = options.compressImageQuality ?? 0.8;
   const includeBase64 = options.includeBase64 ?? false;
-  const targetWidth = options.width ?? options.height ?? 500;
-  const targetHeight = targetWidth;
+  const size = fitInside(
+    cropData.width,
+    cropData.height,
+    options.width ?? 500,
+    options.height ?? 500
+  );
+  // 0 x 0 tells the native side to keep the cropped size.
+  const nativeSize = size ? toNativeSize(size) : { width: 0, height: 0 };
 
   try {
     const result = await ImageHub.cropImage(
@@ -23,8 +30,8 @@ export async function applyCrop(
       cropData.y,
       cropData.width,
       cropData.height,
-      targetWidth,
-      targetHeight,
+      nativeSize.width,
+      nativeSize.height,
       quality,
       'jpeg',
       includeBase64
@@ -32,8 +39,8 @@ export async function applyCrop(
 
     return {
       path: result.uri,
-      width: result.width,
-      height: result.height,
+      width: size?.width ?? cropData.width,
+      height: size?.height ?? cropData.height,
       mime: result.type || 'image/jpeg',
       size: result.size,
       data: result.base64,

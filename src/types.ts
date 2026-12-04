@@ -24,9 +24,9 @@ export interface CropperEvent {
  * Base options shared across all image operations.
  */
 export interface BaseOptions {
-  /** Target width for cropping (default: 500) */
+  /** Max output width: the image is scaled down to fit width x height keeping its aspect ratio (default: 500) */
   width?: number;
-  /** Target height for cropping (default: 500) */
+  /** Max output height, see width (default: 500) */
   height?: number;
   /** Open cropper after selection/capture (default: false) */
   cropping?: boolean;

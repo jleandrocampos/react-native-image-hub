@@ -1,11 +1,47 @@
 import { getCacheFilePath } from './cache';
 import type { ImageResult, BaseOptions } from '../types';
 
-const { NativeModules } = require('react-native');
+const { NativeModules, Platform, PixelRatio } = require('react-native');
 const { ImageHub } = NativeModules;
 
 /**
+ * Size that fits (srcW, srcH) inside the maxW x maxH box keeping the aspect
+ * ratio. Returns null when no resize is needed (no box, or already fits).
+ */
+export function fitInside(
+  srcW: number,
+  srcH: number,
+  maxW?: number,
+  maxH?: number
+): { width: number; height: number } | null {
+  const boxW = maxW || maxH;
+  const boxH = maxH || maxW;
+  if (!boxW || !boxH || !srcW || !srcH) return null;
+  const scale = Math.min(boxW / srcW, boxH / srcH);
+  if (scale >= 1) return null;
+  return {
+    width: Math.max(1, Math.round(srcW * scale)),
+    height: Math.max(1, Math.round(srcH * scale)),
+  };
+}
+
+/**
+ * iOS draws into a context at screen scale (UIGraphicsBeginImageContextWithOptions
+ * with scale 0.0), so the native side expects points, not pixels.
+ */
+export function toNativeSize(size: { width: number; height: number }) {
+  if (Platform.OS !== 'ios') return size;
+  const ratio = PixelRatio.get();
+  return {
+    width: Math.max(1, Math.round(size.width / ratio)),
+    height: Math.max(1, Math.round(size.height / ratio)),
+  };
+}
+
+/**
  * Process an image: read dimensions, compress, optionally generate base64.
+ * width/height are a bounding box: the image is scaled down to fit inside it
+ * keeping the aspect ratio, never stretched or upscaled.
  */
 export async function processImage(
   uri: string,
@@ -17,12 +53,13 @@ export async function processImage(
   // Get image info (width, height, mime, size)
   const info = await getImageInfo(uri);
 
+  const size = fitInside(info.width, info.height, options.width, options.height);
+
   // If compression is needed, process the image
-  if (quality < 1.0 || options.width || options.height) {
+  if (quality < 1.0 || size) {
     const processedUri = await compressImage(uri, {
       quality,
-      width: options.width,
-      height: options.height,
+      ...(size ? toNativeSize(size) : {}),
     });
 
     const processedInfo = await getImageInfo(processedUri);

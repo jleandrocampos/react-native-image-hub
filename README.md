@@ -124,8 +124,8 @@ const image = await ImagePicker.openCamera({
 | `showZoom` | `boolean` | Show current zoom indicator (default: `false`). |
 | `zoom` | `number` | Initial zoom level (default: `1`). |
 | `cropping` | `boolean` | Automatically open cropper screen after capture (default: `false`). |
-| `width` | `number` | Target output crop width (default: `500`). |
-| `height` | `number` | Target output crop height (default: `500`). |
+| `width` | `number` | Max output width. The image is scaled down to fit `width` x `height` keeping its aspect ratio, never stretched or upscaled (default: `500`). |
+| `height` | `number` | Max output height, see `width` (default: `500`). |
 | `includeBase64` | `boolean` | Include base64 string representation in the result (default: `false`). |
 | `compressImageQuality`| `number` | Compression factor between `0.0` and `1.0` (default: `0.8`). |
 | `overlays` | `CameraOverlayItem[]` | List of transparent/SVG overlays to display on top of the camera viewfinder. |
@@ -167,8 +167,8 @@ const image = await ImagePicker.openCamera({
 | `multiple` | `boolean` | Allow multi-selection of photos (default: `false`). |
 | `maxFiles` | `number` | Limit total images when `multiple: true` (default: `5`). |
 | `cropping` | `boolean` | Automatically open cropper screen after selection (default: `false`). |
-| `width` | `number` | Target output crop width (default: `500`). |
-| `height` | `number` | Target output crop height (default: `500`). |
+| `width` | `number` | Max output width. The image is scaled down to fit `width` x `height` keeping its aspect ratio, never stretched or upscaled (default: `500`). |
+| `height` | `number` | Max output height, see `width` (default: `500`). |
 | `includeBase64` | `boolean` | Include base64 string representation in the result (default: `false`). |
 | `compressImageQuality`| `number` | Compression factor between `0.0` and `1.0` (default: `0.8`). |
 
@@ -179,8 +179,8 @@ const image = await ImagePicker.openCamera({
 | Property | Type | Description |
 | :--- | :--- | :--- |
 | `path` | `string` | **Required**. File path / URI of the image to load into the cropper. |
-| `width` | `number` | Target output crop width (default: `500`). |
-| `height` | `number` | Target output crop height (default: `500`). |
+| `width` | `number` | Max output width. The image is scaled down to fit `width` x `height` keeping its aspect ratio, never stretched or upscaled (default: `500`). |
+| `height` | `number` | Max output height, see `width` (default: `500`). |
 | `styles` | `CropperStyles` | Customize the layout/colors of the cropper UI. |
 
 #### CropperStyles Options
