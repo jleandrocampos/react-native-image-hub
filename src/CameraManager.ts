@@ -9,6 +9,19 @@ export interface CameraRequest {
 class CameraManager {
   private listener: ((request: CameraRequest | null) => void) | null = null;
   private currentRequest: CameraRequest | null = null;
+  private backHandler: (() => boolean) | null = null;
+
+  setBackHandler = (handler: (() => boolean) | null) => {
+    this.backHandler = handler;
+  };
+
+  /**
+   * Gives the back button to the handler set by custom controls first.
+   * Returns true when it was handled and the camera must stay open.
+   */
+  handleBack(): boolean {
+    return this.backHandler?.() === true;
+  }
 
   /**
    * Register a listener to handle camera requests.
@@ -43,6 +56,7 @@ class CameraManager {
         });
       }
 
+      this.backHandler = null;
       this.currentRequest = {
         options,
         resolve: (result) => {

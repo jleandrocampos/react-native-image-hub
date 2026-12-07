@@ -130,6 +130,14 @@ export interface CameraOptions extends BaseOptions {
     showGrid: boolean;
     setShowGrid: React.Dispatch<React.SetStateAction<boolean>>;
   }) => ReactNode;
+  /**
+   * Draws custom content (stamp, guide, watermark) over the camera inside the photo frame.
+   * While overlay mode is active (see `setOverlayActive`) the camera shows a 3:4 frame,
+   * skips the cropper and merges this content into the photo at full resolution.
+   */
+  renderOverlay?: (context: CameraRenderContext) => ReactNode;
+  /** Draws extra controls (buttons, settings panels) over the whole camera screen */
+  renderControls?: (context: CameraRenderContext) => ReactNode;
   /** Custom render function for the entire bottom bar */
   renderBottomBar?: (props: {
     handleCapture: () => void;
@@ -138,6 +146,37 @@ export interface CameraOptions extends BaseOptions {
     cycleAspectRatio: () => void;
     zoom: number;
   }) => ReactNode;
+}
+
+/**
+ * Size of the photo frame, in layout points, that a custom overlay is drawn into.
+ */
+export interface CameraFrame {
+  width: number;
+  height: number;
+}
+
+/**
+ * Context passed to `renderOverlay` and `renderControls`.
+ */
+export interface CameraRenderContext {
+  /** Frame the overlay is drawn into; it maps 1:1 to the final photo */
+  frame: CameraFrame;
+  /** Moment of the capture while it is being processed, null otherwise */
+  capturedAt: Date | null;
+  /** Camera currently in use */
+  cameraPosition: 'front' | 'back';
+  /** True while a photo is being captured or composed */
+  isCapturing: boolean;
+  /** Turns overlay mode on or off: 3:4 frame, no cropper, overlay merged into the photo */
+  setOverlayActive: (active: boolean) => void;
+  /** Pauses the camera session, e.g. while a settings panel covers it */
+  setPaused: (paused: boolean) => void;
+  /**
+   * Handles the Android back button before the camera closes. Return true to keep the
+   * camera open (e.g. to close a settings panel); pass null to remove the handler.
+   */
+  setBackHandler: (handler: (() => boolean) | null) => void;
 }
 
 /**

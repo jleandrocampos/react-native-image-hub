@@ -1,4 +1,11 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  useCallback,
+  type ComponentRef,
+} from 'react';
 import {
   View,
   StyleSheet,
@@ -6,7 +13,10 @@ import {
   Text,
   ActivityIndicator,
   Dimensions,
+  Image,
+  useWindowDimensions,
 } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
 import {
   Camera,
   useCameraDevice,
@@ -19,6 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CaptureButton } from './CaptureButton';
 import { CameraOverlay } from './CameraOverlay';
 import { useCameraSession } from './useCameraSession';
+import { cameraManager } from '../CameraManager';
 import {
   CloseIcon,
   RotateIcon,
@@ -28,8 +39,13 @@ import {
 } from './CameraIcons';
 import { requestCameraPermission } from '../utils/permissions';
 import { CropperScreen } from '../cropper/CropperScreen';
-import { cropToAspectRatio } from '../utils/imageProcessing';
-import type { CameraOptions, ImageResult } from '../types';
+import { cropToAspectRatio, processImage } from '../utils/imageProcessing';
+import { composePhoto } from './composePhoto';
+import type {
+  CameraOptions,
+  CameraRenderContext,
+  ImageResult,
+} from '../types';
 
 type FlashMode = 'on' | 'off';
 type AspectRatio = '4:3' | '16:9' | '1:1';
@@ -84,6 +100,32 @@ export function CameraScreen({
     containerFormat: 'jpeg',
   });
   const session = useCameraSession();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  const [overlayActive, setOverlayActive] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [capturedAt, setCapturedAt] = useState<Date | null>(null);
+  const [reviewUri, setReviewUri] = useState<string | null>(null);
+  const overlayRef = useRef<ComponentRef<typeof View>>(null);
+  const hasOverlay = typeof options.renderOverlay === 'function';
+  const overlayMode = hasOverlay && overlayActive;
+
+  const frame = useMemo(() => {
+    const ratio = windowHeight >= windowWidth ? 3 / 4 : 4 / 3;
+    let width = windowWidth;
+    let height = width / ratio;
+    if (height > windowHeight) {
+      height = windowHeight;
+      width = height * ratio;
+    }
+    width = Math.round(width);
+    height = Math.round(height);
+    return {
+      width,
+      height,
+      left: Math.round((windowWidth - width) / 2),
+      top: Math.round((windowHeight - height) / 2),
+    };
+  }, [windowWidth, windowHeight]);
 
   const minZoom = device?.minZoom ?? 1;
   const maxZoom = device?.maxZoom ?? 10;
@@ -203,12 +245,62 @@ export function CameraScreen({
     });
   };
 
+  const captureWithOverlay = async () => {
+    setCapturedAt(new Date());
+    try {
+      const photo = await photoOutput.capturePhoto(
+        {
+          flashMode: flashMode === 'on' ? 'on' : 'off',
+          enableShutterSound: options.enableShutterSound === true,
+        },
+        {}
+      );
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const overlayUri = overlayRef.current
+        ? await captureRef(overlayRef, { format: 'png', result: 'tmpfile' })
+        : null;
+      const uri = await composePhoto(photo, overlayUri, {
+        aspectRatio: frame.width / frame.height,
+        width: options.width,
+        height: options.height,
+        quality: options.compressImageQuality ?? 0.8,
+      });
+      setReviewUri(uri);
+    } finally {
+      setCapturedAt(null);
+    }
+  };
+
+  const confirmReview = async () => {
+    if (!reviewUri || isProcessingRef.current) return;
+    isProcessingRef.current = true;
+    setIsCapturing(true);
+    try {
+      onCapture(
+        await processImage(reviewUri, { ...options, compressImageQuality: 1 })
+      );
+    } catch (error: any) {
+      onError({
+        code: 'unknown',
+        message: error?.message || 'Failed to process photo',
+      });
+    } finally {
+      isProcessingRef.current = false;
+      setIsCapturing(false);
+    }
+  };
+
   const handleCapture = async () => {
     if (!photoOutput || !session.isReady || isProcessingRef.current) return;
     isProcessingRef.current = true;
     setIsCapturing(true);
 
     try {
+      if (overlayMode) {
+        await captureWithOverlay();
+        return;
+      }
+
       const resolvedFlash = flashMode === 'on' ? ('on' as const) : ('off' as const);
 
       const photo = await photoOutput.capturePhotoToFile(
@@ -233,13 +325,7 @@ export function CameraScreen({
       if (options.cropping) {
         setCapturedUri(uri);
       } else {
-        onCapture({
-          path: uri,
-          width: 0,
-          height: 0,
-          mime: 'image/jpeg',
-          size: 0,
-        });
+        onCapture(await processImage(uri, options));
       }
     } catch (error: any) {
       onError({
@@ -283,6 +369,58 @@ export function CameraScreen({
     );
   }
 
+  if (reviewUri) {
+    return (
+      <View style={styles.container}>
+        <Image
+          source={{ uri: reviewUri }}
+          style={styles.reviewImage}
+          resizeMode="contain"
+        />
+        <View style={[styles.reviewBar, { paddingBottom: insets.bottom + 24 }]}>
+          <TouchableOpacity
+            style={[styles.reviewButton, styles.reviewButtonSecondary]}
+            onPress={() => setReviewUri(null)}
+            disabled={isCapturing}
+            activeOpacity={0.7}
+          >
+            <Text style={styles.reviewButtonText}>REFAZER</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.reviewButton}
+            onPress={confirmReview}
+            disabled={isCapturing}
+            activeOpacity={0.7}
+          >
+            {isCapturing ? (
+              <ActivityIndicator color="white" />
+            ) : (
+              <Text style={styles.reviewButtonText}>CONFIRMAR</Text>
+            )}
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  const frameStyle = {
+    position: 'absolute' as const,
+    left: frame.left,
+    top: frame.top,
+    width: frame.width,
+    height: frame.height,
+  };
+
+  const renderContext: CameraRenderContext = {
+    frame: { width: frame.width, height: frame.height },
+    capturedAt,
+    cameraPosition,
+    isCapturing,
+    setOverlayActive,
+    setPaused,
+    setBackHandler: cameraManager.setBackHandler,
+  };
+
   if (!hasPermission) {
     return (
       <View style={[styles.container, styles.center]}>
@@ -309,11 +447,12 @@ export function CameraScreen({
       <View style={styles.container}>
         <Camera
           ref={cameraRef}
-          style={StyleSheet.absoluteFill}
+          style={overlayMode ? frameStyle : StyleSheet.absoluteFill}
           device={device}
-          isActive={session.isActive}
+          isActive={session.isActive && !paused}
           outputs={[photoOutput]}
           resizeMode="cover"
+          orientationSource={overlayMode ? 'interface' : undefined}
           onPreviewStarted={handlePreviewStarted}
           onStarted={session.onStarted}
           onStopped={session.onStopped}
@@ -415,24 +554,28 @@ export function CameraScreen({
               </View>
             )}
 
-            <View style={{ flex: 1 }} />
+          </View>
+        )}
 
-            {options.renderRotateButton ? (
-              options.renderRotateButton({ onPress: toggleCamera })
-            ) : (
-              <TouchableOpacity
-                onPress={toggleCamera}
-                style={[styles.iconButton, options.iconButtonStyle]}
-                activeOpacity={0.7}
-              >
-                <RotateIcon size={24} color="white" />
-              </TouchableOpacity>
-            )}
+        {hasOverlay && (
+          <View
+            ref={overlayRef}
+            collapsable={false}
+            pointerEvents="none"
+            style={frameStyle}
+          >
+            {options.renderOverlay!(renderContext)}
           </View>
         )}
 
         {/* Bottom bar gradient overlay */}
-        <View style={[styles.bottomGradient, { height: 120 }, options.bottomGradientStyle]} />
+        <View
+          style={[
+            styles.bottomGradient,
+            { height: 120 + insets.bottom },
+            options.bottomGradientStyle,
+          ]}
+        />
 
         {/* Bottom bar */}
         {options.renderBottomBar ? (
@@ -444,7 +587,13 @@ export function CameraScreen({
             zoom,
           })
         ) : (
-          <View style={[styles.bottomBar, options.bottomBarStyle]}>
+          <View
+            style={[
+              styles.bottomBar,
+              { paddingBottom: 28 + insets.bottom },
+              options.bottomBarStyle,
+            ]}
+          >
             <View style={[styles.bottomBarRow, options.bottomBarRowStyle]}>
               {showAspectRatio && (
                 options.renderRatioButton ? (
@@ -476,6 +625,28 @@ export function CameraScreen({
                 </View>
               )}
             </View>
+
+            <View style={[styles.rotateSlot, { bottom: 28 + insets.bottom }]}>
+              {options.renderRotateButton ? (
+                options.renderRotateButton({ onPress: toggleCamera })
+              ) : (
+                <TouchableOpacity
+                  onPress={toggleCamera}
+                  style={[styles.rotateButton, options.iconButtonStyle]}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel="Virar camera"
+                >
+                  <RotateIcon size={24} color="white" />
+                </TouchableOpacity>
+              )}
+            </View>
+          </View>
+        )}
+
+        {options.renderControls && (
+          <View style={styles.controlsLayer} pointerEvents="box-none">
+            {options.renderControls(renderContext)}
           </View>
         )}
       </View>
@@ -643,6 +814,51 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 12,
     fontWeight: '600',
+  },
+  rotateSlot: {
+    position: 'absolute',
+    right: 32,
+    height: 72,
+    justifyContent: 'center',
+  },
+  rotateButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  controlsLayer: {
+    ...StyleSheet.absoluteFill,
+    zIndex: 20,
+  },
+  reviewImage: {
+    flex: 1,
+  },
+  reviewBar: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 16,
+    paddingTop: 20,
+    paddingHorizontal: 24,
+    backgroundColor: 'black',
+  },
+  reviewButton: {
+    flex: 1,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#5f8dd3',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  reviewButtonSecondary: {
+    backgroundColor: 'rgba(255,255,255,0.15)',
+  },
+  reviewButtonText: {
+    color: 'white',
+    fontSize: 15,
+    fontWeight: '700',
   },
   gridContainer: {
     ...StyleSheet.absoluteFill,

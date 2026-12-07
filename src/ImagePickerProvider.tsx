@@ -140,6 +140,7 @@ export function ImagePickerProvider({ children }: ImagePickerProviderProps) {
           visible={cameraVisible}
           animationType="slide"
           onRequestClose={() => {
+            if (cameraManager.handleBack()) return;
             completeCamera((req) => {
               req.reject({
                 code: 'cancelled',

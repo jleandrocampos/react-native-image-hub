@@ -157,6 +157,36 @@ const image = await ImagePicker.openCamera({
 | `renderCaptureButton`| `(props: { onPress: () => void, disabled: boolean }) => ReactNode` | Render function for the main capture button. |
 | `renderTopBar` | `(props: CustomTopBarProps) => ReactNode` | Replace the entire top bar. |
 | `renderBottomBar` | `(props: CustomBottomBarProps) => ReactNode` | Replace the entire bottom bar. |
+| `renderOverlay` | `(context: CameraRenderContext) => ReactNode` | Custom content (stamp, guide, watermark) drawn over the camera inside the photo frame. While overlay mode is on it is merged into the photo at full resolution. |
+| `renderControls` | `(context: CameraRenderContext) => ReactNode` | Extra controls (buttons, settings panels) drawn over the whole camera screen. |
+
+### Custom overlay (stamp / timemark)
+
+`renderOverlay` draws anything over the viewfinder; `context.setOverlayActive(true)` turns overlay mode on. In overlay mode the camera:
+
+- shows a 3:4 frame (4:3 in landscape) and draws the overlay inside it, so the preview matches the photo;
+- takes the photo, renders the overlay to a transparent PNG (`react-native-view-shot`) and draws it over the photo with `react-native-nitro-image` at the photo's own resolution, then fits `width` x `height`;
+- skips the cropper and shows a confirm screen (REFAZER / CONFIRMAR).
+
+| `CameraRenderContext` | Type | Description |
+| :--- | :--- | :--- |
+| `frame` | `{ width: number; height: number }` | Size of the photo frame the overlay is drawn into. |
+| `capturedAt` | `Date \| null` | Capture moment while the photo is processed, to freeze a clock in the stamp. |
+| `cameraPosition` | `'front' \| 'back'` | Camera in use. |
+| `isCapturing` | `boolean` | True while a photo is captured or composed. |
+| `setOverlayActive` | `(active: boolean) => void` | Turns overlay mode on or off. |
+| `setPaused` | `(paused: boolean) => void` | Pauses the camera session, e.g. while a settings panel covers it. |
+| `setBackHandler` | `(handler: (() => boolean) \| null) => void` | Android back button: return `true` to keep the camera open (e.g. close a panel first). |
+
+```tsx
+function Stamp({ context }: { context: CameraRenderContext }) {
+  const { setOverlayActive, frame, capturedAt } = context;
+  useEffect(() => setOverlayActive(true), [setOverlayActive]);
+  return <Text style={{ position: 'absolute', bottom: 12, left: 12, fontSize: frame.width / 20 }}>{(capturedAt ?? new Date()).toLocaleString()}</Text>;
+}
+
+ImagePicker.openCamera({ renderOverlay: (context) => <Stamp context={context} /> });
+```
 
 ---
 

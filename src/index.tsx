@@ -45,6 +45,8 @@ export type {
   BaseOptions,
   CameraOptions,
   CameraOverlayItem,
+  CameraFrame,
+  CameraRenderContext,
   PickerOptions,
   CropperOptions,
   CropperStyles,
