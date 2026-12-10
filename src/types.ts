@@ -109,6 +109,10 @@ export interface CameraOptions extends BaseOptions {
   zoomIndicatorStyle?: StyleProp<ViewStyle>;
   /** Style for the zoom indicator text */
   zoomTextStyle?: StyleProp<TextStyle>;
+  /** Style for the CONFIRMAR / REFAZER buttons of the overlay confirm screen */
+  reviewButtonStyle?: StyleProp<ViewStyle>;
+  /** Style for the text of the CONFIRMAR / REFAZER buttons */
+  reviewButtonTextStyle?: StyleProp<TextStyle>;
   /** Custom render function for the close button */
   renderCloseButton?: (props: { onPress: () => void }) => ReactNode;
   /** Custom render function for the rotate button */

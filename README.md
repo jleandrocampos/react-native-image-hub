@@ -145,6 +145,8 @@ const image = await ImagePicker.openCamera({
 | `ratioButtonStyle` | `StyleProp<ViewStyle>` | Style object for the aspect ratio toggle button. |
 | `zoomIndicatorStyle` | `StyleProp<ViewStyle>` | Style object for the zoom level badge container. |
 | `zoomTextStyle` | `StyleProp<TextStyle>` | Style object for the zoom badge text. |
+| `reviewButtonStyle` | `StyleProp<ViewStyle>` | Style for the CONFIRMAR / REFAZER buttons of the overlay confirm screen. |
+| `reviewButtonTextStyle` | `StyleProp<TextStyle>` | Style for the text of those buttons. |
 
 #### Custom Render Props
 | Property | Type | Description |
@@ -164,9 +166,9 @@ const image = await ImagePicker.openCamera({
 
 `renderOverlay` draws anything over the viewfinder; `context.setOverlayActive(true)` turns overlay mode on. In overlay mode the camera:
 
-- shows a 3:4 frame (4:3 in landscape) and draws the overlay inside it, so the preview matches the photo;
+- shows a 3:4 frame (4:3 in landscape) between the top and bottom bars and draws the overlay inside it, so the preview matches the photo and no control covers it. With `renderOverlay` set the frame is always shown, so turning the overlay on does not resize the preview;
 - takes the photo, renders the overlay to a transparent PNG (`react-native-view-shot`) and draws it over the photo with `react-native-nitro-image` at the photo's own resolution, then fits `width` x `height`;
-- skips the cropper and shows a confirm screen (REFAZER / CONFIRMAR).
+- skips the cropper and shows a confirm screen (CONFIRMAR / REFAZER).
 
 | `CameraRenderContext` | Type | Description |
 | :--- | :--- | :--- |

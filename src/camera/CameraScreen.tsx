@@ -108,13 +108,17 @@ export function CameraScreen({
   const overlayRef = useRef<ComponentRef<typeof View>>(null);
   const hasOverlay = typeof options.renderOverlay === 'function';
   const overlayMode = hasOverlay && overlayActive;
+  const [topBarBottom, setTopBarBottom] = useState<number | null>(null);
+  const [bottomBarTop, setBottomBarTop] = useState<number | null>(null);
 
   const frame = useMemo(() => {
+    const areaTop = topBarBottom ?? insets.top + 56;
+    const areaHeight = (bottomBarTop ?? windowHeight - insets.bottom - 124) - areaTop;
     const ratio = windowHeight >= windowWidth ? 3 / 4 : 4 / 3;
     let width = windowWidth;
     let height = width / ratio;
-    if (height > windowHeight) {
-      height = windowHeight;
+    if (height > areaHeight) {
+      height = areaHeight;
       width = height * ratio;
     }
     width = Math.round(width);
@@ -123,9 +127,9 @@ export function CameraScreen({
       width,
       height,
       left: Math.round((windowWidth - width) / 2),
-      top: Math.round((windowHeight - height) / 2),
+      top: Math.round(areaTop + (areaHeight - height) / 2),
     };
-  }, [windowWidth, windowHeight]);
+  }, [windowWidth, windowHeight, topBarBottom, bottomBarTop, insets.top, insets.bottom]);
 
   const minZoom = device?.minZoom ?? 1;
   const maxZoom = device?.maxZoom ?? 10;
@@ -371,7 +375,7 @@ export function CameraScreen({
 
   if (reviewUri) {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
         <Image
           source={{ uri: reviewUri }}
           style={styles.reviewImage}
@@ -379,15 +383,7 @@ export function CameraScreen({
         />
         <View style={[styles.reviewBar, { paddingBottom: insets.bottom + 24 }]}>
           <TouchableOpacity
-            style={[styles.reviewButton, styles.reviewButtonSecondary]}
-            onPress={() => setReviewUri(null)}
-            disabled={isCapturing}
-            activeOpacity={0.7}
-          >
-            <Text style={styles.reviewButtonText}>REFAZER</Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            style={styles.reviewButton}
+            style={[styles.reviewButton, options.reviewButtonStyle]}
             onPress={confirmReview}
             disabled={isCapturing}
             activeOpacity={0.7}
@@ -395,8 +391,16 @@ export function CameraScreen({
             {isCapturing ? (
               <ActivityIndicator color="white" />
             ) : (
-              <Text style={styles.reviewButtonText}>CONFIRMAR</Text>
+              <Text style={[styles.reviewButtonText, options.reviewButtonTextStyle]}>CONFIRMAR</Text>
             )}
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.reviewButton, styles.reviewButtonSecondary, options.reviewButtonStyle]}
+            onPress={() => setReviewUri(null)}
+            disabled={isCapturing}
+            activeOpacity={0.7}
+          >
+            <Text style={[styles.reviewButtonText, options.reviewButtonTextStyle]}>REFAZER</Text>
           </TouchableOpacity>
         </View>
       </View>
@@ -445,20 +449,25 @@ export function CameraScreen({
   return (
     <GestureDetector gesture={pinchGesture}>
       <View style={styles.container}>
-        <Camera
-          ref={cameraRef}
-          style={overlayMode ? frameStyle : StyleSheet.absoluteFill}
-          device={device}
-          isActive={session.isActive && !paused}
-          outputs={[photoOutput]}
-          resizeMode="cover"
-          orientationSource={overlayMode ? 'interface' : undefined}
-          onPreviewStarted={handlePreviewStarted}
-          onStarted={session.onStarted}
-          onStopped={session.onStopped}
-          onInterruptionStarted={session.onInterruptionStarted}
-          onInterruptionEnded={session.onInterruptionEnded}
-        />
+        <View
+          collapsable={false}
+          style={hasOverlay ? [frameStyle, styles.frameClip] : StyleSheet.absoluteFill}
+        >
+          <Camera
+            ref={cameraRef}
+            style={StyleSheet.absoluteFill}
+            device={device}
+            isActive={session.isActive && !paused}
+            outputs={[photoOutput]}
+            resizeMode="cover"
+            orientationSource={overlayMode ? 'interface' : undefined}
+            onPreviewStarted={handlePreviewStarted}
+            onStarted={session.onStarted}
+            onStopped={session.onStopped}
+            onInterruptionStarted={session.onInterruptionStarted}
+            onInterruptionEnded={session.onInterruptionEnded}
+          />
+        </View>
 
         {/* Grid overlay */}
         {showGrid && (
@@ -492,7 +501,9 @@ export function CameraScreen({
         )}
 
         {/* Top bar gradient overlay */}
-        <View style={[styles.topGradient, { height: insets.top + 80 }, options.topBarGradientStyle]} />
+        {!hasOverlay && (
+          <View style={[styles.topGradient, { height: insets.top + 80 }, options.topBarGradientStyle]} />
+        )}
 
         {/* Top bar */}
         {options.renderTopBar ? (
@@ -505,7 +516,10 @@ export function CameraScreen({
             setShowGrid,
           })
         ) : (
-          <View style={[styles.topBar, { paddingTop: insets.top }, options.topBarStyle]}>
+          <View
+            style={[styles.topBar, { paddingTop: insets.top }, options.topBarStyle]}
+            onLayout={(e) => setTopBarBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
+          >
             {options.renderCloseButton ? (
               options.renderCloseButton({ onPress: onCancel })
             ) : (
@@ -569,13 +583,15 @@ export function CameraScreen({
         )}
 
         {/* Bottom bar gradient overlay */}
-        <View
-          style={[
-            styles.bottomGradient,
-            { height: 120 + insets.bottom },
-            options.bottomGradientStyle,
-          ]}
-        />
+        {!hasOverlay && (
+          <View
+            style={[
+              styles.bottomGradient,
+              { height: 120 + insets.bottom },
+              options.bottomGradientStyle,
+            ]}
+          />
+        )}
 
         {/* Bottom bar */}
         {options.renderBottomBar ? (
@@ -593,6 +609,7 @@ export function CameraScreen({
               { paddingBottom: 28 + insets.bottom },
               options.bottomBarStyle,
             ]}
+            onLayout={(e) => setBottomBarTop(e.nativeEvent.layout.y)}
           >
             <View style={[styles.bottomBarRow, options.bottomBarRowStyle]}>
               {showAspectRatio && (
@@ -637,7 +654,7 @@ export function CameraScreen({
                   accessibilityRole="button"
                   accessibilityLabel="Virar camera"
                 >
-                  <RotateIcon size={24} color="white" />
+                  <RotateIcon size={22} color="white" />
                 </TouchableOpacity>
               )}
             </View>
@@ -736,6 +753,9 @@ const styles = StyleSheet.create({
     marginTop: 12,
     textAlign: 'center',
   },
+  frameClip: {
+    overflow: 'hidden',
+  },
   topGradient: {
     position: 'absolute',
     top: 0,
@@ -817,14 +837,14 @@ const styles = StyleSheet.create({
   },
   rotateSlot: {
     position: 'absolute',
-    right: 32,
+    right: 16,
     height: 72,
     justifyContent: 'center',
   },
   rotateButton: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     backgroundColor: 'rgba(255,255,255,0.15)',
     justifyContent: 'center',
     alignItems: 'center',
