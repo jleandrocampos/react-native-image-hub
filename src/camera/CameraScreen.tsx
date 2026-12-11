@@ -269,7 +269,15 @@ export function CameraScreen({
         height: options.height,
         quality: options.compressImageQuality ?? 0.8,
       });
-      setReviewUri(uri);
+      const review =
+        typeof options.reviewCapture === 'function'
+          ? options.reviewCapture()
+          : options.reviewCapture !== false;
+      if (review) {
+        setReviewUri(uri);
+        return;
+      }
+      onCapture(await processImage(uri, { ...options, compressImageQuality: 1 }));
     } finally {
       setCapturedAt(null);
     }
@@ -342,8 +350,7 @@ export function CameraScreen({
     }
   };
 
-  if (capturedUri) {
-    return (
+  const cropperLayer = capturedUri ? (
       <CropperScreen
         imageUri={capturedUri}
         options={{
@@ -370,11 +377,9 @@ export function CameraScreen({
           onError(err);
         }}
       />
-    );
-  }
+  ) : null;
 
-  if (reviewUri) {
-    return (
+  const reviewLayer = reviewUri ? (
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <Image
           source={{ uri: reviewUri }}
@@ -404,8 +409,9 @@ export function CameraScreen({
           </TouchableOpacity>
         </View>
       </View>
-    );
-  }
+  ) : null;
+
+  const coverLayer = cropperLayer ?? reviewLayer;
 
   const frameStyle = {
     position: 'absolute' as const,
@@ -447,6 +453,7 @@ export function CameraScreen({
   }
 
   return (
+    <View style={styles.container}>
     <GestureDetector gesture={pinchGesture}>
       <View style={styles.container}>
         <View
@@ -457,7 +464,7 @@ export function CameraScreen({
             ref={cameraRef}
             style={StyleSheet.absoluteFill}
             device={device}
-            isActive={session.isActive && !paused}
+            isActive={session.isActive && !paused && coverLayer == null}
             outputs={[photoOutput]}
             resizeMode="cover"
             orientationSource={overlayMode ? 'interface' : undefined}
@@ -668,6 +675,10 @@ export function CameraScreen({
         )}
       </View>
     </GestureDetector>
+    {coverLayer != null && (
+      <View style={[StyleSheet.absoluteFill, styles.coverLayer]}>{coverLayer}</View>
+    )}
+    </View>
   );
 }
 
@@ -742,6 +753,10 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: 'black',
+  },
+  coverLayer: {
+    zIndex: 100,
+    elevation: 100,
   },
   center: {
     justifyContent: 'center',

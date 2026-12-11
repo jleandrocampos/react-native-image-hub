@@ -109,6 +109,11 @@ export interface CameraOptions extends BaseOptions {
   zoomIndicatorStyle?: StyleProp<ViewStyle>;
   /** Style for the zoom indicator text */
   zoomTextStyle?: StyleProp<TextStyle>;
+  /**
+   * Shows the CONFIRMAR / REFAZER screen after an overlay capture (default true).
+   * A function is read at capture time.
+   */
+  reviewCapture?: boolean | (() => boolean);
   /** Style for the CONFIRMAR / REFAZER buttons of the overlay confirm screen */
   reviewButtonStyle?: StyleProp<ViewStyle>;
   /** Style for the text of the CONFIRMAR / REFAZER buttons */

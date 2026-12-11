@@ -145,6 +145,7 @@ const image = await ImagePicker.openCamera({
 | `ratioButtonStyle` | `StyleProp<ViewStyle>` | Style object for the aspect ratio toggle button. |
 | `zoomIndicatorStyle` | `StyleProp<ViewStyle>` | Style object for the zoom level badge container. |
 | `zoomTextStyle` | `StyleProp<TextStyle>` | Style object for the zoom badge text. |
+| `reviewCapture` | `boolean \| (() => boolean)` | Shows the confirm screen (CONFIRMAR / REFAZER) after an overlay capture. A function is read at capture time. Default `true`. |
 | `reviewButtonStyle` | `StyleProp<ViewStyle>` | Style for the CONFIRMAR / REFAZER buttons of the overlay confirm screen. |
 | `reviewButtonTextStyle` | `StyleProp<TextStyle>` | Style for the text of those buttons. |
 
@@ -168,7 +169,7 @@ const image = await ImagePicker.openCamera({
 
 - shows a 3:4 frame (4:3 in landscape) between the top and bottom bars and draws the overlay inside it, so the preview matches the photo and no control covers it. With `renderOverlay` set the frame is always shown, so turning the overlay on does not resize the preview;
 - takes the photo, renders the overlay to a transparent PNG (`react-native-view-shot`) and draws it over the photo with `react-native-nitro-image` at the photo's own resolution, then fits `width` x `height`;
-- skips the cropper and shows a confirm screen (CONFIRMAR / REFAZER).
+- skips the cropper and shows a confirm screen (CONFIRMAR / REFAZER), unless `reviewCapture` is `false`. The camera stays mounted and paused under the confirm screen, so REFAZER reuses the same session.
 
 | `CameraRenderContext` | Type | Description |
 | :--- | :--- | :--- |
